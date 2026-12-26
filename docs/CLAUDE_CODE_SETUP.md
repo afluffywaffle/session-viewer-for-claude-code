@@ -36,12 +36,25 @@ You can change your mind in System Settings, under **Privacy & Security > Automa
 
 Keep the user informed the whole way:
 
-- **Before you start,** list the steps in plain words, including what you'll read, run and change. Then wait for the user to say yes.
+- **Before you start,** list the steps in plain words, including what you'll read, run and change. Then offer two choices, and wait for an answer: a **dry run** first (recommended), or the real setup.
 - **Before each step,** say what you're about to read or run, and why.
 - **After each step,** say what you found or changed, with full file paths.
 - **Ask first** before changing anything outside this folder, and show the exact text you'll add.
 - **Stay within these steps.** If something else seems necessary, explain it and ask.
 - **At the end,** list every file you created or changed, and how to undo each one.
+
+### The dry run
+
+This only looks. Don't create or change any file, build, install or open anything.
+
+1. Do the checks in step 1. If Apple's tools are missing, say so and skip number 4 below.
+2. Look for the sessions folder as in step 2. If `config.json` would be needed, show its exact contents instead of creating it.
+3. Read `build.sh` and the code in `app` and `plugin`. Say in plain words whether it matches "Before you run this", and point out anything that doesn't.
+4. Run `/usr/bin/python3 -I plugin/sessions.10s.py --check`. It only reads, and shows whether the app would see the user's sessions. It checks `~/.claude` unless there's a `config.json`, so say so if theirs is somewhere else.
+5. Check whether a copy is already running, as in step 4.
+6. If the user is interested in the reply rules, read their `CLAUDE.md` and show the exact text you would add, and where.
+
+Then report what you found, list every file the real setup would create or change and every permission macOS would ask for, and ask whether to go ahead for real. Yes to the dry run is not yes to the setup.
 
 ### 1. Check the Mac
 

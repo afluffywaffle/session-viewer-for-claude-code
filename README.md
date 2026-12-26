@@ -24,15 +24,15 @@ Jumping to a window works only with Apple's own **Terminal** app. Sessions in ot
 
 ## Install
 
-**The easy way: let Claude do it.** In Terminal, using this page's address from the green **Code** button:
+**The easy way: let Claude do it.** In Terminal:
 
-    git clone <this page's address> session-viewer
-    cd session-viewer
+    git clone https://github.com/afluffywaffle/session-viewer-for-claude-code.git
+    cd session-viewer-for-claude-code
     claude
 
 Then say: *"Read docs/CLAUDE_CODE_SETUP.md and set this up for me."* Claude finds where your sessions are kept, builds the app, checks that it can see them, and opens it. It also offers to add the reply rules that turn on **Ready to clear**, and asks before adding them.
 
-Claude is told to list its steps and wait for your yes before starting, then to explain each one as it goes. Wary of downloaded instructions? The setup file starts with everything that gets read or changed, and a way to have Claude check it all before anything runs.
+Claude is told to list its steps first and offer a **dry run**, which looks at everything and changes nothing. Then it waits for your yes before the real setup, and explains each step as it goes. Wary of downloaded instructions? The setup file starts with everything that gets read or changed, and a way to have Claude check it all before anything runs.
 
 **By hand:** after the first two lines above, run:
 
