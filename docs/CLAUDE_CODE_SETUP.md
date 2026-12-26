@@ -13,7 +13,7 @@ You're right to be careful about giving Claude instructions you downloaded. This
 | | During setup | The app, once it's running |
 |---|---|---|
 | **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules) | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), and the list of running programs (to see which sessions are still open) |
-| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs and a small status file, in this folder. Your login items, only if you choose Open at Login |
+| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs (session names and status changes, never message text) and a small status file, in this folder. Your login items, only if you choose Open at Login |
 | **Controls** | Nothing | Terminal, to bring a window forward, only if you allow it |
 | **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code |
 
@@ -84,7 +84,7 @@ Every folder should say `found`, and at least one open session should be listed:
 
 ### 4. Open it
 
-First check whether a copy is already running: `pgrep -fl SessionViewer`. If one is, tell the user where it's running from, and ask them to choose **Quit Session Viewer** in its menu before you open this one. Two copies would compete for the same shortcut. If they'd rather keep the copy they have, stop here.
+First check whether a copy is already running: `pgrep -fl SessionViewer`. If one is, tell the user where it's running from, and ask them to choose **Quit Session Viewer** in its menu before you open this one. Only one copy can run at a time: a second one quits straight away, without saying so. If they'd rather keep the copy they have, stop here.
 
 **Before opening the app,** tell the user about the permissions in "What macOS will ask you to allow": what each one is, why it's needed, what it really allows, and that they can say no. Don't wait for the macOS prompt to explain it. Ask if they're happy to go on.
 

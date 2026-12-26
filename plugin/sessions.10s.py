@@ -276,7 +276,9 @@ def render(rows):
 
 
 def check():
-    """For setup: what the app can see. Prints no names and no message text."""
+    """For setup: what the app can see. Prints no names and no message text, and writes no files."""
+    global log
+    log = print  # a session file that can't be read is shown instead of logged
     ok = True
     for d in claude_folders():
         there = os.path.isdir(os.path.join(d, "sessions"))
