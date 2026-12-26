@@ -1,0 +1,136 @@
+# Setup for Claude Code
+
+This is for Claude Code only. Session Viewer can't see sessions in other AI tools.
+
+**If you're a person:** open Claude Code in this folder and say: *"Read docs/CLAUDE_CODE_SETUP.md and set this up for me."*
+
+## Before you run this
+
+You're right to be careful about giving Claude instructions you downloaded. This file is short, so read it first. You can also have Claude check it before anything runs:
+
+> *"Don't run or change anything. Read docs/CLAUDE_CODE_SETUP.md, build.sh and the code in app and plugin. Tell me in plain words what they read, change and send, and anything that worries you."*
+
+| | During setup | The app, once it's running |
+|---|---|---|
+| **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules) | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), and the list of running programs (to see which sessions are still open) |
+| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs and a small status file, in this folder. Your login items, only if you choose Open at Login |
+| **Controls** | Nothing | Terminal, to bring a window forward, only if you allow it |
+| **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code |
+
+Session Viewer never needs your password or `sudo`. The one exception is Apple's own installer for the command line tools, which may ask for your password in a macOS window. Never type a password into the Claude chat.
+
+## What macOS will ask you to allow
+
+| Permission | When | Why | If you say no |
+|---|---|---|---|
+| **Control Terminal** (listed under Automation) | The first time you jump to a window | To find the right Terminal window and bring it forward | The list still works, but jumping doesn't |
+| **Open at Login** | Only if you choose it in the app's menu | To start with your Mac | You open the app yourself |
+
+Be aware that macOS has no "only bring windows forward" option. Allowing control of Terminal lets an app do anything Terminal can be told to do, including running commands. Session Viewer only uses it to find, select and show a window; the code is in `jump()` in `app/main.swift`.
+
+It doesn't need Accessibility, Screen Recording or Full Disk Access. If you're asked for one of those in Session Viewer's name, say no.
+
+You can change your mind in System Settings, under **Privacy & Security > Automation** and **General > Login Items**.
+
+## Steps for Claude
+
+Keep the user informed the whole way:
+
+- **Before you start,** list the steps in plain words, including what you'll read, run and change. Then wait for the user to say yes.
+- **Before each step,** say what you're about to read or run, and why.
+- **After each step,** say what you found or changed, with full file paths.
+- **Ask first** before changing anything outside this folder, and show the exact text you'll add.
+- **Stay within these steps.** If something else seems necessary, explain it and ask.
+- **At the end,** list every file you created or changed, and how to undo each one.
+
+### 1. Check the Mac
+
+It needs macOS 14 or later (`sw_vers`) and Apple's command line tools (`xcode-select -p`). If the tools are missing, ask the user to run `xcode-select --install`, and wait until it finishes.
+
+### 2. Find where Claude Code keeps its sessions
+
+The usual place is `~/.claude`. Some people move it with the `CLAUDE_CONFIG_DIR` setting, or keep more than one, such as work and personal.
+
+- Run `echo "$CLAUDE_CONFIG_DIR"`, and look for that name in the user's shell startup files (print only the matching lines).
+- The right folder has a `sessions` folder inside it. Confirm that before using it.
+- If it's only `~/.claude`, go to step 3. No settings file is needed.
+- Otherwise, create `config.json` in this folder, listing every one the user wants to see:
+
+```json
+{ "claude_folders": ["~/.claude", "~/.claude-work"] }
+```
+
+Use full paths, or paths starting with `~/`. If the app is already open, quit and reopen it after changing this file.
+
+### 3. Build it and check it
+
+    ./build.sh
+    /usr/bin/python3 -I plugin/sessions.10s.py --check
+
+Every folder should say `found`, and at least one open session should be listed: this one. If a folder says `MISSING`, go back to step 2. If the folders are found but no sessions are listed, tell the user. Their version of Claude Code may store sessions differently.
+
+### 4. Open it
+
+First check whether a copy is already running: `pgrep -fl SessionViewer`. If one is, tell the user where it's running from, and ask them to choose **Quit Session Viewer** in its menu before you open this one. Two copies would compete for the same shortcut. If they'd rather keep the copy they have, stop here.
+
+**Before opening the app,** tell the user about the permissions in "What macOS will ask you to allow": what each one is, why it's needed, what it really allows, and that they can say no. Don't wait for the macOS prompt to explain it. Ask if they're happy to go on.
+
+    open "build/Session Viewer.app"
+
+Tell the user:
+
+- It's in the menu bar now. Command + Option + S opens it, then a number jumps to that session.
+- The first jump makes macOS ask about controlling Terminal, as explained above. Jumping works only in Apple's Terminal app.
+- **Open at Login** is in its menu.
+- This folder has to stay where it is, because the app runs from inside it.
+
+### 5. Offer the reply rules
+
+These make questions clearer and turn on the **Ready to clear** group. They're optional.
+
+1. Ask whether they want the rules. If not, stop here. If so, read their `CLAUDE.md` in the folder from step 2, if there is one. Look for existing rules about how replies should end.
+2. Show the user the block below and say where it will go. If it clashes with a rule they already have, ask which one they want.
+3. Once they agree, add the block to that `CLAUDE.md`, in each folder they use. Create the file if it's missing, and leave everything else in it unchanged.
+4. Tell them to start a new session to be sure the rules are loaded.
+
+## The block to add
+
+```markdown
+## Last line of a reply (read by Session Viewer)
+
+End a reply with one of these lines when it applies. It must be the last line, start with the
+emoji, and keep the words before the colon exactly as written.
+
+- You need an answer from me:
+  `❓ Waiting on you: <the question in a few words>`
+- The work is finished, nothing would be lost, and there's no need to clear:
+  `✅ Safe to clear: <what was done>`
+- The work is finished, nothing would be lost, and I should clear, because the conversation
+  has grown long or the next job is unrelated:
+  `🧹 Should clear: <what was done>`
+- The work is finished, but something is unsaved or uncommitted:
+  `⏳ Not safe to clear: <what is unsaved>`
+
+Check for uncommitted changes before using ✅ or 🧹. If you need an answer, use only the ❓ line.
+Use none of them in the middle of a job. Never clear the session yourself.
+```
+
+## What each line does
+
+| Last line starts with | Where the session appears |
+|---|---|
+| `❓ Waiting on you:` | Needs you, with the question beside it |
+| `🧹 Should clear:` | Ready to clear |
+| `✅ Safe to clear:` | Just finished |
+| `⏳ Not safe to clear:` | Just finished |
+| none of these, but it ends with `?` | Needs you |
+| anything else | Just finished |
+
+"Just finished" sessions move to "Idle a while" after 30 minutes.
+
+If Claude knows the size of the conversation, it can add it to the end of a `🧹` line as `📏 154k`, and the menu shows it. This is optional. Claude shouldn't guess the number.
+
+## To undo it
+
+- **The reply rules:** delete the block from your `CLAUDE.md`. The app keeps working without it.
+- **The app:** turn off **Open at Login** in its menu if you turned it on, quit it, then delete this folder.
