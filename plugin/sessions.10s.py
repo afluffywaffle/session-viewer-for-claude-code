@@ -34,6 +34,9 @@ DONE = re.compile(r"^(?!\s*[-*+•]\s)[\s>*_]*(?:(🧹)[\s*_]*Should|✅[\s*_]*S
 SIZE = re.compile(r"📏[\s*_]*(\d+k)\b", re.I)
 # Slash-command echoes are stored as user messages but are not the user answering.
 ECHO = ("<local-command", "<command-name>", "<command-message>")
+# What a session is for, read from the end of its name. Used unless config.json has "types".
+TYPES = (["Gate"], ["Implementer"], ["Reviewer"], ["Design", "Designer"], ["Research", "Researcher"], ["Cosigner"])
+OTHER = "Other"  # app/main.swift lists this group last
 
 
 def claude_folders(path=CONFIG):
@@ -46,6 +49,45 @@ def claude_folders(path=CONFIG):
     except (OSError, ValueError, KeyError, TypeError):
         found = []
     return list(dict.fromkeys(found)) or [os.path.join(HOME, ".claude")]
+
+
+def session_types(path=CONFIG):
+    """[(heading, [spellings])] in menu order: config.json's "types", else TYPES.
+    An entry is one name, or a list of spellings with the heading first."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            found = json.load(f)["types"]
+        found = [[t] if isinstance(t, str) else t for t in found] if isinstance(found, list) else []
+        found = [[s.strip() for s in t if isinstance(s, str) and s.strip()] for t in found if isinstance(t, list)]
+    except (OSError, ValueError, KeyError, TypeError):
+        found = []
+    return [(t[0], t) for t in found if t] or [(t[0], t) for t in TYPES]
+
+
+def split_name(name, types):
+    """-> (type, project part) of a "<project> <type>" name; ("Other", "") when it doesn't end in a type.
+    The longest match wins, so "Code Review" beats "Review"."""
+    name = " ".join(name.split())
+    hits = [(len(s), heading) for heading, spellings in types for s in spellings
+            if re.search(r"(?<![^\W_])" + re.escape(" ".join(s.split())) + "$", name, re.I)]
+    if not hits:
+        return OTHER, ""
+    size, heading = max(hits, key=lambda h: h[0])
+    return heading, name[:-size].strip(" -–—:·_/")
+
+
+def add_type_and_project(rows, types):
+    """Type comes from the name. Project is the folder, shown under the name its sessions share, if two or more do."""
+    shared, order = {}, [heading for heading, _ in types]
+    for r in rows:
+        r["type"], part = split_name(r["name"], types)
+        r["typeOrder"] = order.index(r["type"]) if r["type"] in order else len(order)
+        if part:
+            names = shared.setdefault(r["cwd"], {})
+            names[part] = names.get(part, 0) + 1
+    for r in rows:
+        best = min(shared.get(r["cwd"], {}).items(), key=lambda kv: (-kv[1], kv[0]), default=("", 0))
+        r["project"] = best[0] if best[1] > 1 else os.path.basename(r["cwd"].rstrip("/")) or OTHER
 
 
 def clean(s, n=None):
@@ -284,7 +326,10 @@ def check():
         there = os.path.isdir(os.path.join(d, "sessions"))
         ok = ok and there
         print("%s %s" % ("found  " if there else "MISSING", os.path.join(d, "sessions")))
-    print("open sessions listed: %d" % len(collect()))
+    rows, types = collect(), session_types()
+    print("open sessions listed: %d" % len(rows))
+    print("types: %s" % ", ".join(" = ".join(spellings) for _, spellings in types))
+    print("sessions named with a type: %d" % sum(split_name(r["name"], types)[0] != OTHER for r in rows))
     return 0 if ok else 1
 
 
@@ -294,7 +339,10 @@ if __name__ == "__main__":
             sys.exit(check())
         if "--json" in sys.argv[1:]:  # for the menu bar app (app/main.swift)
             ROWS = collect()
-            print(json.dumps([{k: r[k] for k in ("name", "tty", "cwd", "group", "detail", "age")} for r in ROWS]))
+            add_type_and_project(ROWS, session_types())
+            # Only ever add keys: an app that is already open runs this script too.
+            print(json.dumps([{k: r[k] for k in ("name", "tty", "cwd", "group", "detail", "age",
+                                                 "type", "typeOrder", "project")} for r in ROWS]))
             log_changes(ROWS)
             sys.exit(0)
         REASON = os.environ.get("SWIFTBAR_PLUGIN_REFRESH_REASON", "")

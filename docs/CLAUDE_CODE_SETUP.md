@@ -92,7 +92,7 @@ First check whether a copy is already running: `pgrep -fl SessionViewer`. If one
 
 Tell the user:
 
-- It's in the menu bar now. Command + Option + S opens it, then a number jumps to that session.
+- It's in the menu bar now. Command + Option + S opens it, then the number or letter beside a session jumps to it.
 - The first jump makes macOS ask about controlling Terminal, as explained above. Jumping works only in Apple's Terminal app.
 - **Open at Login** is in its menu.
 - This folder has to stay where it is, because the app runs from inside it.
@@ -105,6 +105,20 @@ These make questions clearer and turn on the **Ready to clear** group. They're o
 2. Show the user the block below and say where it will go. If it clashes with a rule they already have, ask which one they want.
 3. Once they agree, add the block to that `CLAUDE.md`, in each folder they use. Create the file if it's missing, and leave everything else in it unchanged.
 4. Tell them to start a new session to be sure the rules are loaded.
+
+### 6. Offer their own session types
+
+The menu can sort by type, read from the end of each session's name: "Shop Design" is a Design session. This is optional.
+
+1. Ask whether they name sessions this way, and which types they use. The built-in ones are Gate, Implementer, Reviewer, Design, Research and Cosigner. If those suit them, or they don't want this, stop here.
+2. Otherwise, add their list to `config.json` in this folder, in the order they want the groups. Create the file if it's missing, and keep anything already in it:
+
+```json
+{ "types": ["Frontend", "Backend", ["Docs", "Writer"]] }
+```
+
+   Entries in inner brackets count as one type, shown under the first name. The list replaces the built-in one.
+3. Run `/usr/bin/python3 -I plugin/sessions.10s.py --check`. It shows the types in use and how many open sessions have one.
 
 ## The block to add
 

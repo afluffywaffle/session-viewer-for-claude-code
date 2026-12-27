@@ -12,7 +12,31 @@ If you keep several Claude Code sessions open in Terminal, it's easy to miss the
 - **Working**: it's still busy
 - **Idle a while**: everything else
 
-Press **Command + Option + S** anywhere, then a number from **1 to 9**, and that session's window comes to the front.
+Press **Command + Option + S** anywhere, then the key shown beside a session, and its window comes to the front. Keys run from **1 to 9**, then on through the letters.
+
+## Sort by status, type or project
+
+**Sort by** in the menu changes how sessions are grouped:
+
+- **Status**: the groups above
+- **Type**: what each session is for, such as Design or Reviewer
+- **Project**: the folder each session is in
+
+Type is read from the end of the session's name, so name your sessions **project first, then type** (`/rename Shop Design` in Claude Code). With "Shop Design", "Blog Design" and "Shop Reviewer" open, sorting by type shows:
+
+    Design (2)
+      1  Blog Design: which header do you prefer?
+      2  Shop Design
+    Reviewer (1)
+      3  Shop Reviewer
+
+Sorting by project puts the two Shop sessions together instead. Inside each group, choose **Needs you first** or **By name**.
+
+**Use your own types.** The built-in ones are Gate, Implementer, Reviewer, Design, Research and Cosigner. To replace them, list yours in a file called `config.json` in this folder, in the order you want to see them:
+
+    { "types": ["Frontend", "Backend", ["Docs", "Writer"]] }
+
+The last entry puts sessions ending in "Docs" or "Writer" together under "Docs". Or ask Claude, in this folder: *"Set my session types to Frontend, Backend and Docs."* Sessions that don't end in one of your types go under "Other".
 
 ## What you need
 

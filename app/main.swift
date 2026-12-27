@@ -1,5 +1,5 @@
 // Session Viewer: a menu bar list of Claude Code sessions.
-// plugin/sessions.10s.py --json finds and sorts the sessions; this file only shows them.
+// plugin/sessions.10s.py --json finds the sessions and their status, type and project; this file groups and shows them.
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
@@ -20,8 +20,24 @@ let sessionsDirs: [String] = {
 let tickSeconds = 10.0 // catches an opening picker, which changes no session file
 
 struct Row: Decodable {
-    let name, tty, cwd, group, detail: String
+    let name, tty, cwd, group, detail, type, project: String
+    let typeOrder: Int
     let age: Double
+}
+
+/// Where a session stands, in menu order. "idle" is not here: it always goes in its own submenu.
+let states = [(id: "needs", title: "Needs you", symbol: "questionmark.circle"),
+              (id: "clear", title: "Ready to clear", symbol: "archivebox"),
+              (id: "finished", title: "Just finished", symbol: "checkmark.circle"),
+              (id: "working", title: "Working", symbol: "hourglass")]
+/// Keys for the listed sessions, top to bottom. No S: Command + Option + S closes the menu.
+let jumpKeys = "123456789abcdefghijklmnopqrtuvwxyz".map(String.init)
+// The first choice in each is the default. The ids are what gets saved.
+let sortChoices = [(id: "status", title: "Status"), (id: "type", title: "Type"), (id: "project", title: "Project")]
+let withinChoices = [(id: "needs", title: "Needs you first"), (id: "name", title: "By name")]
+func setting(_ key: String, _ choices: [(id: String, title: String)]) -> String {
+    let saved = UserDefaults.standard.string(forKey: key)
+    return choices.first { $0.id == saved }?.id ?? choices[0].id
 }
 
 let logQueue = DispatchQueue(label: "log")
@@ -180,11 +196,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.setAccessibilityLabel("Session Viewer: \(label)")
     }
 
-    func rowItem(_ r: Row, number: Int?) -> NSMenuItem {
+    func rowItem(_ r: Row, key: String) -> NSMenuItem {
         var label = short(r.name, 40)
         if !r.detail.isEmpty { label += ": " + short(r.detail, 60) }
         let i = NSMenuItem(title: "\(label)  · \(ago(r.age + Date().timeIntervalSince(scannedAt)))",
-                           action: #selector(jump(_:)), keyEquivalent: number.map(String.init) ?? "")
+                           action: #selector(jump(_:)), keyEquivalent: key)
         i.keyEquivalentModifierMask = [] // active only while this menu is open
         i.target = self
         i.representedObject = r.tty
@@ -193,19 +209,67 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return i
     }
 
+    /// The headings and their sessions, without the idle ones.
+    func sections() -> [(title: String, rows: [Row])] {
+        let sortBy = setting("sortBy", sortChoices)
+        if sortBy == "status" {
+            return states.map { ($0.title, group($0.id)) }.filter { !$0.1.isEmpty }
+        }
+        let byName = setting("sortWithin", withinChoices) == "name"
+        let rank = Dictionary(uniqueKeysWithValues: states.enumerated().map { ($1.id, $0) })
+        func before(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }
+        let shown = rows.filter { rank[$0.group] != nil }
+        return Dictionary(grouping: shown) { sortBy == "type" ? $0.type : $0.project }
+            .sorted { a, b in
+                let x = sortBy == "type" ? a.value[0].typeOrder : 0, y = sortBy == "type" ? b.value[0].typeOrder : 0
+                return x != y ? x < y : before(a.key, b.key)
+            }
+            .map { title, rows in
+                (title, rows.sorted { a, b in
+                    if byName { return a.name != b.name ? before(a.name, b.name) : a.tty < b.tty }
+                    return rank[a.group]! != rank[b.group]! ? rank[a.group]! < rank[b.group]! : a.age < b.age
+                })
+            }
+    }
+
+    func addSortMenu() {
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        func add(_ key: String, _ choices: [(id: String, title: String)]) {
+            let now = setting(key, choices)
+            for c in choices {
+                let i = sub.addItem(withTitle: c.title, action: #selector(changeSort), keyEquivalent: "")
+                i.target = self
+                i.representedObject = [key, c.id]
+                i.state = c.id == now ? .on : .off
+            }
+        }
+        add("sortBy", sortChoices)
+        let sortBy = setting("sortBy", sortChoices)
+        if sortBy != "status" { // status groups are already in order: newest first
+            sub.addItem(.sectionHeader(title: "Within each \(sortBy)"))
+            add("sortWithin", withinChoices)
+        }
+        let title = sortChoices.first { $0.id == sortBy }!.title
+        menu.addItem(withTitle: "Sort by: \(title)", action: nil, keyEquivalent: "").submenu = sub
+    }
+
     func fill() {
         menu.removeAllItems()
         if failed {
             menu.addItem(withTitle: "Couldn't read the sessions", action: nil, keyEquivalent: "").isEnabled = false
         }
         var n = 0
-        for (g, title) in [("needs", "Needs you"), ("clear", "Ready to clear"), ("finished", "Just finished"), ("working", "Working")] {
-            let rows = group(g)
-            if rows.isEmpty { continue }
+        let byStatus = setting("sortBy", sortChoices) == "status"
+        for (title, rows) in sections() {
             menu.addItem(.sectionHeader(title: "\(title) (\(rows.count))"))
             for r in rows {
                 n += 1
-                menu.addItem(rowItem(r, number: n <= 9 ? n : nil))
+                let i = rowItem(r, key: n <= jumpKeys.count ? jumpKeys[n - 1] : "")
+                if !byStatus, let s = states.first(where: { $0.id == r.group }) { // the heading no longer says it
+                    i.image = NSImage(systemSymbolName: s.symbol, accessibilityDescription: s.title)
+                }
+                menu.addItem(i)
             }
         }
         let idle = group("idle")
@@ -213,13 +277,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
             let sub = NSMenu()
             sub.autoenablesItems = false
-            idle.forEach { sub.addItem(rowItem($0, number: nil)) }
+            idle.forEach { sub.addItem(rowItem($0, key: "")) }
             menu.addItem(withTitle: "Idle a while (\(idle.count))", action: nil, keyEquivalent: "").submenu = sub
         }
         if rows.isEmpty, !failed {
             menu.addItem(withTitle: "No Claude sessions open", action: nil, keyEquivalent: "").isEnabled = false
         }
         menu.addItem(.separator())
+        addSortMenu()
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -294,6 +359,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if err != nil { NSSound.beep() }
     }
 
+    /// Choosing closes the menu; the next opening shows the new order.
+    @objc func changeSort(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? [String], choice.count == 2 else { return }
+        UserDefaults.standard.set(choice[1], forKey: choice[0])
+        log("[APP] sort \(choice[0])=\(choice[1])")
+    }
+
     @objc func toggleLogin() {
         let s = SMAppService.mainApp
         do {
@@ -307,10 +379,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 let app = App()
-if CommandLine.arguments.contains("--dump") { // prints the menu without showing anything
+// Prints the menu without showing anything. To try an order without saving it: -sortBy type -sortWithin name --dump
+if CommandLine.arguments.contains("--dump") {
     app.rows = scan() ?? []
     app.fill()
-    for i in app.menu.items { print(i.keyEquivalent.isEmpty ? "-" : i.keyEquivalent, i.title) }
+    for i in app.menu.items {
+        let state = i.image?.accessibilityDescription.map { "[\($0)] " } ?? ""
+        print(i.keyEquivalent.isEmpty ? "-" : i.keyEquivalent, state + i.title)
+    }
     exit(0)
 }
 NSApplication.shared.setActivationPolicy(.accessory)

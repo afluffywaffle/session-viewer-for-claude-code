@@ -60,7 +60,7 @@ class Tests(unittest.TestCase):
                 ("🧹 Should clear: size · cut a 90k file · Gate next · 📏 154k", ("clear", "should clear (154k)")),
                 ("🧹 Should clear: size · who is next?\n", ("clear", "should clear")),
                 ("🧹 Should clear: size\nOne more thing.", ("finished", "")),
-                ("- 🧹 Should clear: Spotlight Gate", ("finished", "")),
+                ("- 🧹 Should clear: Shop Gate", ("finished", "")),
                 ("❓ Waiting on you: which mat\n🧹 Should clear: size", ("needs", "which mat")),
                 ("✅ Safe to clear: built it · you are next", ("finished", "")),
                 ("**✅ Safe to clear:** built it", ("finished", "")),
@@ -70,7 +70,7 @@ class Tests(unittest.TestCase):
                 ("⏳ Not safe to clear: recipe unfiled · 📏 154k", ("finished", "")),
                 ("Safe to clear once saved.\n⏳ Not safe to clear: recipe unfiled", ("finished", "")),
                 ("✅ Safe to clear: built it\nOne more thing.", ("finished", "")),
-                ("- ✅ Safe to clear: Spotlight Gate", ("finished", "")),
+                ("- ✅ Safe to clear: Shop Gate", ("finished", "")),
                 ("📏 154k\n❓ Waiting on you: which mat", ("needs", "which mat")),
                 ("❓ Waiting on you: which mat\n✅ Safe to clear: built it", ("needs", "which mat"))):
             with self.subTest(line):
@@ -123,6 +123,37 @@ class Tests(unittest.TestCase):
                 with open(path, "w") as f:
                     f.write(body)
                 self.assertEqual(p.claude_folders(path), want)
+
+    def test_session_types(self):
+        default = [(t[0], t) for t in p.TYPES]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            self.assertEqual(p.session_types(path), default)
+            for body, want in (('{"types": ["Frontend", ["Docs", "Writer"]]}', [("Frontend", ["Frontend"]), ("Docs", ["Docs", "Writer"])]),
+                               ('{"types": ["Docs", 3, [], "", [4]]}', [("Docs", ["Docs"])]),
+                               ('{"types": []}', default), ('{"types": "Docs"}', default),
+                               ('{"claude_folders": ["/x"]}', default), ('{broken', default)):
+                with self.subTest(body):
+                    with open(path, "w") as f:
+                        f.write(body)
+                    self.assertEqual(p.session_types(path), want)
+
+    def test_type_is_the_end_of_the_name(self):
+        types = [("Review", ["Review"]), ("Code Review", ["Code Review"]), ("Design", ["Design", "Designer"])]
+        for name, want in (("Shop Designer", ("Design", "Shop")), ("shop design", ("Design", "shop")),
+                           ("Shop - Review", ("Review", "Shop")), ("Shop Code Review", ("Code Review", "Shop")),
+                           ("Design", ("Design", "")), ("Design the shop", ("Other", "")),
+                           ("Shop Redesign", ("Other", "")), ("", ("Other", ""))):
+            with self.subTest(name):
+                self.assertEqual(p.split_name(name, types), want)
+
+    def test_project_heading(self):
+        rows = [{"name": n, "cwd": c} for n, c in (
+            ("Shop Gate", "/w/shop-app"), ("Shop Design", "/w/shop-app"), ("Shöp Reviewer", "/w/shop-app"),
+            ("Fix the login", "/w/shop-app"), ("Blog Gate", "/w/my-blog"), ("Odd one", ""))]
+        p.add_type_and_project(rows, p.session_types("/nonexistent"))
+        self.assertEqual([r["project"] for r in rows], ["Shop"] * 4 + ["my-blog", "Other"])
+        self.assertEqual([r["typeOrder"] for r in rows], [0, 3, 2, 6, 0, 6])
 
 
 if __name__ == "__main__":
