@@ -4,6 +4,8 @@ A small Mac menu bar app that shows which of your Claude Code sessions needs you
 
 **It works with Claude Code only.** Sessions in other AI tools, such as Codex or Gemini CLI, won't show up. This is an independent project, not made by or connected with Anthropic.
 
+**It's made for Apple's Terminal app.** Sessions in other terminal apps are listed too, but picking one can't bring its window forward.
+
 If you keep several Claude Code sessions open in Terminal, it's easy to miss the one that stopped to ask you something. Session Viewer lists them all in one menu, sorted by who has the next move.
 
 - **Needs you**: it asked you a question, and the question is shown
@@ -12,7 +14,7 @@ If you keep several Claude Code sessions open in Terminal, it's easy to miss the
 - **Working**: it's still busy
 - **Idle a while**: everything else
 
-Press **Command + Option + S** anywhere, then the key shown beside a session, and its window comes to the front. Keys run from **1 to 9**, then on through the letters.
+Press **Command + Option + S** anywhere, then the number shown beside a session, and its window comes to the front. Or type the start of any word in its name first: `ga` lists everything called Gate, numbered from 1.
 
 ## Sort by status, type or project
 

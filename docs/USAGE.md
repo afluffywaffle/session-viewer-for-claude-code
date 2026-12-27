@@ -41,15 +41,22 @@ Your list replaces the built-in one, and sets the order of the groups. Entries i
 
 ## From the keyboard
 
-Press Command + Option + S anywhere to open the menu, let go, then press the key shown beside a session. No Return needed. Press Command + Option + S again, or Escape, to close it.
+Press Command + Option + S anywhere to open the list in a small window with a search box, then let go.
 
-Keys run from the top of the menu down: 1 to 9, then A to Z without S, which is part of the shortcut that closes the menu. That covers 34 sessions. They change as sessions change or when you sort differently. Idle sessions have none. All these keys type normally whenever the menu is closed.
+- **Jump:** press the number beside a session, 1 to 9. No Return needed.
+- **Search:** type the start of any word in a session's name. `ga` lists every Gate, and `shop ga` just the Shop one. The list is numbered again from 1 as you type, and includes idle sessions. Capitals and accents don't matter.
+- **Return** goes to the highlighted session, which is the first one unless you move with the up and down arrows. Clicking a session works too.
+- **Escape** clears the search. With nothing typed, it closes the window. Command + Option + S again, or clicking somewhere else, also closes it.
 
-If the icon is tucked away by a full menu bar, the list opens near the top of the screen instead.
+Numbers always jump, so you can't search for a digit. The window uses the order chosen in **Sort by**.
+
+To choose where the window appears, click the menu bar icon and choose **Search opens**: in the middle of the screen, or under the menu bar icon. If a full menu bar hides the icon, it opens at the top centre instead. Your choice is remembered.
+
+Clicking the menu bar icon opens the menu, where 1 to 9 work as well. Sort by, Search opens, Open at Login and Quit are only there.
 
 ## Updates
 
-It updates shortly after a session changes, and every 10 seconds as a backup. While the menu is open, nothing in it moves.
+It updates shortly after a session changes, and every 10 seconds as a backup. While the menu or the search window is open, nothing in it moves unless you type.
 
 ## How replies are read
 

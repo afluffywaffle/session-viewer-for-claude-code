@@ -92,7 +92,7 @@ First check whether a copy is already running: `pgrep -fl SessionViewer`. If one
 
 Tell the user:
 
-- It's in the menu bar now. Command + Option + S opens it, then the number or letter beside a session jumps to it.
+- It's in the menu bar now. Command + Option + S opens a searchable list: the number beside a session jumps to it, and typing letters searches by name.
 - The first jump makes macOS ask about controlling Terminal, as explained above. Jumping works only in Apple's Terminal app.
 - **Open at Login** is in its menu.
 - This folder has to stay where it is, because the app runs from inside it.
