@@ -13,7 +13,7 @@ You're right to be careful about giving Claude instructions you downloaded. This
 | | During setup | The app, once it's running |
 |---|---|---|
 | **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules) | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), and the list of running programs (to see which sessions are still open) |
-| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs (session names and status changes, never message text) and a small status file, in this folder. Your login items, only if you choose Open at Login |
+| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs ([what they save](../README.md#this-app-keeps-a-log), never message text) and a small status file, in this folder. Your login items, only if you choose Open at Login |
 | **Controls** | Nothing | Terminal, to bring a window forward, only if you allow it |
 | **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code |
 

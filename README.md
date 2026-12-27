@@ -16,6 +16,33 @@ If you keep several Claude Code sessions open in Terminal, it's easy to miss the
 
 Press **Command + Option + S** anywhere, then the number shown beside a session, and its window comes to the front. Or type the start of any word in its name first: `ga` lists everything called Gate, numbered from 1.
 
+## This app keeps a log
+
+The code includes logging, and it's always on. It's there to find out what went wrong when something doesn't work. **It is not a key logger**: it never records which letters you type, or any key you press in another app, apart from its own shortcut. The logs are plain text files in the app's `logs` folder on your Mac, and nothing is sent anywhere.
+
+**What is saved, each with the date and time:**
+
+- `logs/sessions.log`
+  - the name of each session, and when its status changes, such as from Working to Needs you
+  - how many sessions there are, and how long reading them took
+  - errors, such as a session file that couldn't be read
+- `logs/app.log`
+  - when the app starts, and whether its shortcut could be set up
+  - when you press Command + Option + S
+  - when the menu or the search window opens or closes, how many rows it had, and where the search window was on the screen
+  - in the search window: each press of the up or down arrow and the row it landed on, how you closed it, and **how many** letters were in the search box, never which ones
+  - which Terminal window you went to (its number, such as `ttys003`), and whether that worked
+  - changes to its settings: sorting, where the search window opens, and Open at Login
+  - how many sessions it found, how long that took, and errors
+
+**What is never saved:** what you type in the search box, your messages, Claude's replies, or the question shown in the list.
+
+**Which versions:** every version so far, starting with the first on December 26, 2026. The search window lines began with the version that added the search window.
+
+**To see it,** open the files in `logs`. You can delete them at any time. Each file starts again at about 500 KB, keeping one older copy.
+
+**To turn it off,** add a line saying `return` at the very start of two functions, `log` in `app/main.swift` and `log` in `plugin/sessions.10s.py`. Then run `./build.sh`, and quit and reopen the app. You can also ask Claude Code to do it for you.
+
 ## Sort by status, type or project
 
 **Sort by** in the menu changes how sessions are grouped:
@@ -73,7 +100,7 @@ The first time you jump to a window, macOS asks whether Session Viewer may contr
 
 ## Privacy
 
-The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. That includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so nothing is sent anywhere. Its logs stay in the `logs` folder and hold session names and status changes, never message text.
+The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. That includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so nothing is sent anywhere. It keeps a log on your Mac: [what is saved, and how to turn it off](#this-app-keeps-a-log).
 
 ## Good to know
 

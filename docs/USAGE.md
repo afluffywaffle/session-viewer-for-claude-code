@@ -87,7 +87,7 @@ To see whether the folders were found, how many open sessions are listed, and wh
 
 ## Logs
 
-Names, status changes and key presses of the hotkey only, never message text. From the project folder:
+The [README](../README.md#this-app-keeps-a-log) lists everything they save and how to turn them off. Never message text, and never which letters you type. From the project folder:
 
     tail -n 50 logs/app.log
     tail -n 50 logs/sessions.log
