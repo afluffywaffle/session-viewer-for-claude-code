@@ -16,32 +16,53 @@ If you keep several Claude Code sessions open in Terminal, it's easy to miss the
 
 Press **Command + Option + S** anywhere, then the number shown beside a session, and its window comes to the front. Or type the start of any word in its name first: `ga` lists everything called Gate, numbered from 1.
 
-## This app keeps a log
+## It can also clear and resume sessions
 
-The code includes logging, and it's always on. It's there to find out what went wrong when something doesn't work. **It is not a key logger**: it never records which letters you type, or any key you press in another app, apart from its own shortcut. The logs are plain text files in the app's `logs` folder on your Mac, and nothing is sent anywhere.
+Nothing here happens until you press the keys for it or set it up. Clearing types into your Terminal: `/clear`, then the command that picks the work up again. [How it all works](docs/USAGE.md#clearing-a-session).
 
-**What is saved, each with the date and time:**
+- **One session, or all of them:** hold Option and press the number of a session that's **Ready to clear**, or 0 for all of them.
+- **By itself (auto-clear):** off until you turn it on. You choose which sessions, and how many times each may be cleared before it has to stop and check that it isn't going in circles. A session that has asked you something is left alone. **Resumed sessions go on working, and using your Claude plan, while you're away,** so start with a low number.
+- **From your iPhone:** a button you make in Apple's Shortcuts app, over SSH.
+- **Reopen a project:** runs a script of yours that opens all of a project's sessions.
+
+Auto-clear and reopening need a script you write for each project: [what it has to do](docs/USAGE.md#reopening-a-project), and [how it lists its sessions](docs/USAGE.md#clearing-a-session), under "Which resume command".
+
+## This app can keep a log
+
+The code includes logging. **It's off unless you turn it on.** It's there to find out what went wrong when something doesn't work. **It is not a key logger**: even when it's on, it never records which letters you type, or any key you press in another app, apart from its own shortcut. The logs are plain text files in the app's `logs` folder on your Mac, and nothing is sent anywhere.
+
+**To turn it on,** add `"log": true` to `config.json` in this folder, creating the file if it isn't there:
+
+    { "log": true }
+
+It counts straight away, with no need to restart. **To turn it off again,** take that out or change it to `false`. You can delete the files in `logs` at any time.
+
+**What is saved while it's on, each with the date and time:**
 
 - `logs/sessions.log`
   - the name of each session, and when its status changes, such as from Working to Needs you
   - how many sessions there are, and how long reading them took
   - errors, such as a session file that couldn't be read
 - `logs/app.log`
-  - when the app starts, and whether its shortcut could be set up
+  - when the app starts or is restarted, and whether its shortcut could be set up
   - when you press Command + Option + S
   - when the menu or the search window opens or closes, how many rows it had, and where the search window was on the screen
-  - in the search window: each press of the up or down arrow and the row it landed on, how you closed it, and **how many** letters were in the search box, never which ones
+  - in the search window: each press of the up or down arrow and the row it landed on, how you closed it, and **how many** letters were in the search box, never which ones. Also when the Option key is held or let go there, and Option + a number that did nothing
   - which Terminal window you went to (its number, such as `ttys003`), and whether that worked
+  - each session it cleared: its Terminal number, the commands the app typed into it (such as `/clear`), and how it went
+  - each project you reopened, added to the list or took off it: its name and how it went. After reopening, also **which app** you came from, as it takes you back there, and which one was in front by then
   - changes to its settings: sorting, where the search window opens, and Open at Login
   - how many sessions it found, how long that took, and errors
+  - requests to clear that came from a phone (lines marked `[PHONE]`): whether it was for one session or all, how it went, and how long it took
+  - auto-clear (lines marked `[AUTO]`): changes to its settings with the path of the project's script, each session it cleared or had check with its Reviewer, its project and type, why, and how it went
+- `logs/reopen.log`
+  - the path of each project script it ran, how that ended, and **everything the script printed**
 
 **What is never saved:** what you type in the search box, your messages, Claude's replies, or the question shown in the list.
 
-**Which versions:** every version so far, starting with the first on December 26, 2026. The search window lines began with the version that added the search window.
+**Which versions:** it's off by default from the version of December 30, 2026. **In the versions before that, starting with the first on December 26, 2026, it was always on.** If you used one of those, their logs are still in `logs`; delete them if you like.
 
-**To see it,** open the files in `logs`. You can delete them at any time. Each file starts again at about 500 KB, keeping one older copy.
-
-**To turn it off,** add a line saying `return` at the very start of two functions, `log` in `app/main.swift` and `log` in `plugin/sessions.10s.py`. Then run `./build.sh`, and quit and reopen the app. You can also ask Claude Code to do it for you.
+**To see it,** open the files in `logs`. `sessions.log` and `app.log` start again at about 500 KB, keeping one older copy; `reopen.log` grows until you delete it.
 
 ## Sort by status, type or project
 
@@ -100,7 +121,7 @@ The first time you jump to a window, macOS asks whether Session Viewer may contr
 
 ## Privacy
 
-The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. That includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so nothing is sent anywhere. It keeps a log on your Mac: [what is saved, and how to turn it off](#this-app-keeps-a-log).
+The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. That includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so it sends nothing anywhere. If you set up the iPhone button, your phone signs in to your Mac and gets the names of the sessions ready to clear, and how clearing them went. It can keep a log on your Mac, but only if you turn that on: [what it would save](#this-app-can-keep-a-log).
 
 ## Good to know
 

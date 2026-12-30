@@ -19,6 +19,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSAppleEventsUsageDescription</key><string>Brings the Terminal window you pick to the front.</string>
 </dict></plist>
 PLIST
-xcrun swiftc -O -swift-version 5 app/main.swift -o "$APP/Contents/MacOS/SessionViewer"
+xcrun swiftc -O -swift-version 5 app/*.swift -o "$APP/Contents/MacOS/SessionViewer"
 codesign --force -s - "$APP"
 echo "Built $PWD/$APP"

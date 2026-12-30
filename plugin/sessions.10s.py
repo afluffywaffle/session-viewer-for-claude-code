@@ -7,10 +7,9 @@
 # <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
 """Lists live Claude Code terminal sessions in the menu bar, grouped by who has the next move.
 
-Read-only on Claude Code's folder (~/.claude, or those listed in config.json). Env vars are forgeable through swiftbar:// links, so only
-the refresh reason is read (forging it can at most hold the list still for HOLD_S).
+Read-only on Claude Code's folder (~/.claude, or those listed in config.json). The questions it prints are never saved.
 """
-import glob, json, os, pwd, re, subprocess, sys, time
+import glob, hashlib, json, os, pwd, re, subprocess, sys, time, unicodedata
 
 T0 = time.time()
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -19,10 +18,6 @@ CONFIG = os.path.join(HERE, "..", "config.json")  # optional; app/main.swift rea
 LOG = os.path.join(HERE, "..", "logs", "sessions.log")
 STATE = os.path.join(HERE, "..", ".state", "last.json")
 FOCUS = os.path.join(HERE, "..", "focus.applescript")
-HOLD = os.path.join(HERE, "..", ".state", "hold.json")
-HOLD_S = 30  # rows stay put this long after opening; SwiftBar reports opening but not closing
-LATEST = os.path.join(HERE, "..", ".state", "latest.json")
-LATEST_S = 20  # timer is 10 s; older than this means the timer stalled, so scan afresh
 JUST_FINISHED_S = 30 * 60
 HOTKEY = ""  # the menu bar app owns CMD+OPTION+S; put it back here only if the app is retired
 TAIL_BYTES = (256 * 1024, 4 * 1024 * 1024)  # second size only when the first finds nothing
@@ -31,9 +26,13 @@ TAG = re.compile(r"^[\s>*_#-]*❓[\s*_]*Waiting on you:?[\s*_]*(.*)$", re.I)
 # Only 🧹 (the one captured) means ready to clear; ✅ says nothing would be lost, not that it should be cleared.
 # Not a bullet, which is a reply listing other sessions.
 DONE = re.compile(r"^(?!\s*[-*+•]\s)[\s>*_]*(?:(🧹)[\s*_]*Should|✅[\s*_]*Safe to|⏳[\s*_]*Not safe to) clear[\s*_]*:", re.I)
+# In that line: the Reviewer has said this is no loop, so auto-clear may go on (~/.claude/commands/loopcheck.md).
+PASSED = "loop check passed"
 SIZE = re.compile(r"📏[\s*_]*(\d+k)\b", re.I)
-# Slash-command echoes are stored as user messages but are not the user answering.
-ECHO = ("<local-command", "<command-name>", "<command-message>")
+# Slash-command echoes and notes from background tasks are stored as user messages but are not the user answering.
+ECHO = ("<local-command", "<command-name>", "<command-message>", "<task-notification>")
+# A command the app may type into a session: plain characters only.
+COMMAND = re.compile(r"/[A-Za-z0-9_:.-]+( [A-Za-z0-9_:./-]+)*\Z")
 # What a session is for, read from the end of its name. Used unless config.json has "types".
 TYPES = (["Gate"], ["Implementer"], ["Reviewer"], ["Design", "Designer"], ["Research", "Researcher"], ["Cosigner"])
 OTHER = "Other"  # app/main.swift lists this group last
@@ -127,6 +126,40 @@ def clear_note(text):
     return "should clear" + (" (%s)" % size.group(1) if size else "")
 
 
+def last_line(text):
+    """(a short code for the last line, True if it says the loop check passed). The size is left out, as it always
+    differs. A code, so that the words themselves go no further."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    line = fold(re.sub(r"📏|\b\d+(\.\d+)?k\b", "", lines[-1])) if lines else ""
+    return hashlib.sha1(line.encode("utf-8", "replace")).hexdigest()[:12], PASSED in line
+
+
+def unanswered(lines):
+    """True if the last "❓ Waiting on you" has had no reply from the user. A message from another session is not one:
+    the reply to it would bury the question."""
+    asked = False
+    for raw in lines:
+        try:
+            m = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(m, dict) or m.get("isSidechain") or m.get("type") not in ("user", "assistant"):
+            continue
+        content = (m.get("message") or {}).get("content", [])
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        for b in content:
+            if not isinstance(b, dict) or b.get("type") != "text":
+                continue
+            words = b.get("text", "")
+            if m["type"] == "assistant":
+                last = [l.strip() for l in words.splitlines() if l.strip()][-1:]
+                asked = asked or bool(last and TAG.match(last[0]))
+            elif not m.get("isMeta") and (not words.lstrip().startswith(ECHO) or (m.get("origin") or {}).get("kind") == "human"):
+                asked = False
+    return asked
+
+
 def scan(lines):
     """(open picker question or None, last assistant text since the user spoke, saw anything)."""
     pickers, text, seen = {}, "", False
@@ -159,14 +192,32 @@ def scan(lines):
     return (list(pickers.values()) or [None])[-1], text, seen
 
 
-def read_transcript(sid, cwd, folder):
+def transcript(sid, cwd, folder):
     projects = os.path.join(folder, "projects")
     path = os.path.join(projects, re.sub(r"[^A-Za-z0-9]", "-", cwd), sid + ".jsonl")
-    if not os.path.exists(path):
-        found = glob.glob(os.path.join(glob.escape(projects), "*", glob.escape(sid) + ".jsonl"))
-        if not found:
-            return None, ""
-        path = found[0]
+    if os.path.exists(path):
+        return path
+    return next(iter(glob.glob(os.path.join(glob.escape(projects), "*", glob.escape(sid) + ".jsonl"))), None)
+
+
+def has_open_question(path):
+    """Only asked about sessions that are ready to clear, so it can look further back than read_transcript."""
+    with open(path, "rb") as f:
+        f.seek(max(0, os.path.getsize(path) - TAIL_BYTES[-1]))
+        return unanswered(f.read().decode("utf-8", "replace").splitlines())
+
+
+def is_asking(group, status, picker, path):
+    """True if a question to the user is open: the last reply is one (not a picker or a permission prompt, which come
+    up in the middle of the work), or an earlier one is buried under a session that says it is ready to clear."""
+    if group == "needs":
+        return not picker and status != "waiting"
+    return group == "clear" and has_open_question(path)
+
+
+def read_transcript(path):
+    if not path:
+        return None, ""
     size = os.path.getsize(path)
     picker, text = None, ""
     for n in TAIL_BYTES:
@@ -200,6 +251,34 @@ def classify(status, age, picker, text):
     return "working", ""
 
 
+def fold(name):
+    """For comparing names: no accents, capitals or extra spaces."""
+    s = unicodedata.normalize("NFKD", " ".join(name.split()))
+    return "".join(c for c in s if not unicodedata.combining(c)).casefold()
+
+
+def resume_command(name, cwd, folder):
+    """What to type into a session after clearing it, or "" for nothing.
+    From the project's own open-sessions script: a quoted row such as "1|gate|Shop Gate|/gate|opus", where one field is
+    the session's name and the command is the first one after it that starts with "/". Listed without one: nothing, as
+    a general command could resume the wrong work. Not listed: /resumeproject, if there is such a command."""
+    script = next((f for f in (os.path.join(cwd, s) for s in ("scripts/open-sessions.sh", "open-sessions.sh"))
+                   if os.path.isfile(f)), None)
+    try:
+        with open(script or os.devnull, encoding="utf-8", errors="replace") as f:
+            rows = [r.split("|") for line in f if not line.lstrip().startswith("#")
+                    for r in re.findall(r'"([^"]*\|[^"]*)"', line)]
+    except OSError:
+        return ""  # it may list this session with a command of its own, so don't guess
+    for r in rows:
+        fields = [fold(c) for c in r]
+        if name.strip() and fold(name) in fields:
+            command = next((c.strip() for c in r[fields.index(fold(name)) + 1:] if c.strip().startswith("/")), "")
+            return command if COMMAND.match(command) else ""
+    known = [os.path.join(d, "commands", "resumeproject.md") for d in (os.path.join(cwd, ".claude"), folder)]
+    return "/resumeproject" if any(map(os.path.isfile, known)) else ""
+
+
 def live_ttys():
     out = subprocess.run(["/bin/ps", "-axo", "pid=,tty=,comm="], stdout=subprocess.PIPE, timeout=5).stdout
     live = {}
@@ -222,17 +301,32 @@ def collect():
                 continue
             age = now - (d.get("statusUpdatedAt") or d.get("updatedAt") or 0) / 1000.0
             cwd = d.get("cwd") or ""
-            picker, text = read_transcript(d["sessionId"], cwd, folder)
+            path = transcript(d["sessionId"], cwd, folder)
+            picker, text = read_transcript(path)
             group, detail = classify(d.get("status"), age, picker, text)
+            mark, passed = last_line(text) if group == "clear" else ("", False)
             rows.append({"pid": pid, "name": d.get("name") or os.path.basename(cwd) or str(pid),
                          "tty": live[pid], "status": d.get("status"), "age": age, "cwd": cwd,
-                         "group": group, "detail": detail})
+                         "group": group, "detail": detail, "sid": d["sessionId"],
+                         "resume": resume_command(d.get("name") or "", cwd, folder) if group == "clear" else "",
+                         "mark": mark, "passed": passed, "asked": is_asking(group, d.get("status"), picker, path)})
         except Exception as e:
             log("[SESSIONS] error file=%s %s" % (os.path.basename(path), type(e).__name__))
     return sorted(rows, key=lambda r: r["age"])
 
 
+def logging_on(path=CONFIG):
+    """Only if config.json says "log": true. app/main.swift and reopen.sh ask the same."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)["log"] is True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def log(line):
+    if not logging_on():
+        return
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
         if os.path.exists(LOG) and os.path.getsize(LOG) > 512 * 1024:
@@ -262,27 +356,6 @@ def log_changes(rows):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE, "w", encoding="utf-8") as f:
             json.dump(new, f)
-    except OSError:
-        pass
-
-
-def load(path, max_age, now=None):
-    """A saved menu, or None when missing or older than max_age seconds."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            h = json.load(f)
-        return h["out"] if 0 <= (now or time.time()) - h["at"] < max_age else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
-def save(path, out, now=None):
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = "%s.%d.tmp" % (path, os.getpid())
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"at": now or time.time(), "out": out}, f)
-        os.replace(tmp, path)
     except OSError:
         pass
 
@@ -342,31 +415,13 @@ if __name__ == "__main__":
             add_type_and_project(ROWS, session_types())
             # Only ever add keys: an app that is already open runs this script too.
             print(json.dumps([{k: r[k] for k in ("name", "tty", "cwd", "group", "detail", "age",
-                                                 "type", "typeOrder", "project")} for r in ROWS]))
+                                                 "type", "typeOrder", "project", "sid", "resume",
+                                                 "mark", "passed", "asked")} for r in ROWS]))
             log_changes(ROWS)
             sys.exit(0)
-        REASON = os.environ.get("SWIFTBAR_PLUGIN_REFRESH_REASON", "")
-        if REASON == "MenuOpen":
-            # SwiftBar blocks until this returns before showing the menu, so answer from the
-            # last timer run (at most ~10 s old) instead of scanning every session.
-            OUT = load(LATEST, LATEST_S)
-            CACHED = OUT is not None
-            if not CACHED:
-                OUT = render(collect())
-            print(OUT, flush=True)
-            save(HOLD, OUT)
-            log("[DIAG] name=menu-open cached=%s hold=%ds (%dms)" % (
-                "yes" if CACHED else "no", HOLD_S, (time.time() - T0) * 1000))
-            sys.exit(0)
         ROWS = collect()
-        OUT = render(ROWS)
-        save(LATEST, OUT)
-        # Timer refreshes keep LATEST current but show the held list, so rows don't move.
-        # The changing tooltip matters: SwiftBar re-registers the hotkey only when the output
-        # differs, and it appears to go dead after the menu closes until that happens.
-        print(((load(HOLD, HOLD_S) if REASON == "Schedule" else None) or OUT)
-              + ' tooltip="Updated %s"' % time.strftime("%H-%M-%S"))
+        print(render(ROWS))
         log_changes(ROWS)
     except Exception as e:
         print("⚠️\n---\nSession viewer error: %s | color=red\nRefresh | refresh=true" % clean(e, 120))
-        log("[SESSIONS] fatal %s" % clean(repr(e), 200))
+        log("[SESSIONS] fatal %s" % type(e).__name__)  # the message itself could carry text from a session

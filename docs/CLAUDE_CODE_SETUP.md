@@ -8,14 +8,14 @@ This is for Claude Code only. Session Viewer can't see sessions in other AI tool
 
 You're right to be careful about giving Claude instructions you downloaded. This file is short, so read it first. You can also have Claude check it before anything runs:
 
-> *"Don't run or change anything. Read docs/CLAUDE_CODE_SETUP.md, build.sh and the code in app and plugin. Tell me in plain words what they read, change and send, and anything that worries you."*
+> *"Don't run or change anything. Read docs/CLAUDE_CODE_SETUP.md, commands/loopcheck.md, build.sh and the code in app and plugin. Tell me in plain words what they read, change and send, and anything that worries you."*
 
 | | During setup | The app, once it's running |
 |---|---|---|
-| **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules) | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), and the list of running programs (to see which sessions are still open) |
-| **Changes** | Files in this folder. Your `CLAUDE.md`, only if you say yes | Its own logs ([what they save](../README.md#this-app-keeps-a-log), never message text) and a small status file, in this folder. Your login items, only if you choose Open at Login |
-| **Controls** | Nothing | Terminal, to bring a window forward, only if you allow it |
-| **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code |
+| **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules). The check in step 3 also reads what the app reads, but shows only counts and folder names | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), the list of running programs (to see which sessions are still open), and a project's own `open-sessions.sh`, if it has one (to find each session's resume command) |
+| **Changes** | Files in this folder. Your `CLAUDE.md`, and a command called `loopcheck` in Claude Code's folder, each only if you say yes | Its settings and small status files, in this folder. A log there too, only if you turn it on ([what it saves](../README.md#this-app-can-keep-a-log), never message text). How you sort the list and where the search window opens, in macOS's own preferences (`local.session-viewer`). Your login items, only if you choose Open at Login |
+| **Controls** | Nothing | Terminal, only if you allow it: to bring a window forward, **to type commands into a Claude Code session** when you clear it or have auto-clear on, and to run a project's own script when you reopen it |
+| **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code. Only if you set up the iPhone button, your phone can sign in and get the names of the sessions ready to clear, and how clearing them went |
 
 Session Viewer never needs your password or `sudo`. The one exception is Apple's own installer for the command line tools, which may ask for your password in a macOS window. Never type a password into the Claude chat.
 
@@ -23,10 +23,14 @@ Session Viewer never needs your password or `sudo`. The one exception is Apple's
 
 | Permission | When | Why | If you say no |
 |---|---|---|---|
-| **Control Terminal** (listed under Automation) | The first time you jump to a window | To find the right Terminal window and bring it forward | The list still works, but jumping doesn't |
+| **Control Terminal** (listed under Automation) | The first time you jump to a window or clear a session | To find the right Terminal window, bring it forward, and type into it when a session is cleared | The list still works, but jumping and clearing don't |
 | **Open at Login** | Only if you choose it in the app's menu | To start with your Mac | You open the app yourself |
 
-Be aware that macOS has no "only bring windows forward" option. Allowing control of Terminal lets an app do anything Terminal can be told to do, including running commands. Session Viewer only uses it to find, select and show a window; the code is in `jump()` in `app/main.swift`.
+Be aware that macOS has no "only bring windows forward" option. Allowing control of Terminal lets an app do anything Terminal can be told to do, including running commands. Session Viewer uses it for these things:
+
+- **Finding and showing windows:** `jump()` in `app/main.swift`. After reopening a project, it also returns you to the window you were in.
+- **Typing into a session:** `type()` in `app/main.swift`. It types `/clear`, the session's resume command, or `/loopcheck`, and refuses anything that doesn't start with `/` or has unusual characters in it. This happens only when you clear a session (Option + a number, the clear all row, or your phone if you set that up), or when you have turned auto-clear on for it.
+- **Closing the small window** a project's script ran in, once the script has finished. The script itself runs only when you choose the project.
 
 It doesn't need Accessibility, Screen Recording or Full Disk Access. If you're asked for one of those in Session Viewer's name, say no.
 
@@ -49,7 +53,7 @@ This only looks. Don't create or change any file, build, install or open anythin
 
 1. Do the checks in step 1. If Apple's tools are missing, say so and skip number 4 below.
 2. Look for the sessions folder as in step 2. If `config.json` would be needed, show its exact contents instead of creating it.
-3. Read `build.sh` and the code in `app` and `plugin`. Say in plain words whether it matches "Before you run this", and point out anything that doesn't.
+3. Read `build.sh`, `commands/loopcheck.md` and the code in `app` and `plugin`. Say in plain words whether it matches "Before you run this", and point out anything that doesn't.
 4. Run `/usr/bin/python3 -I plugin/sessions.10s.py --check`. It only reads, and shows whether the app would see the user's sessions. It checks `~/.claude` unless there's a `config.json`, so say so if theirs is somewhere else.
 5. Check whether a copy is already running, as in step 4.
 6. If the user is interested in the reply rules, read their `CLAUDE.md` and show the exact text you would add, and where.
@@ -120,6 +124,22 @@ The menu can sort by type, read from the end of each session's name: "Shop Desig
    Entries in inner brackets count as one type, shown under the first name. The list replaces the built-in one.
 3. Run `/usr/bin/python3 -I plugin/sessions.10s.py --check`. It shows the types in use and how many open sessions have one.
 
+### 7. Offer auto-clear
+
+Auto-clear clears and resumes chosen sessions by itself. This is optional, and most people won't need it. Say plainly what it means: the app types into those sessions without being asked each time, and they go on working, and using the user's Claude plan, while nobody is watching.
+
+It only works for someone who has all of these. If anything is missing, say what, and stop here:
+
+- the reply rules from step 5
+- sessions whose names end in Gate, Implementer or Cosigner, each with a command of its own that picks its work up again
+- a script in the project that opens those sessions and lists them with their commands, as described in [USAGE.md](USAGE.md#clearing-a-session) under "Which resume command"
+
+A session called "<Project> Reviewer" is needed too, for judging whether another session is going in circles. Without one, the check asks the user instead.
+
+1. Ask whether they want it.
+2. If so, show them `commands/loopcheck.md`, and say it will be copied to `commands/loopcheck.md` in each Claude Code folder from step 2. If there is already a command of that name, ask first. Copy it once they agree.
+3. Tell them how to turn it on themselves: open one of the project's sessions, choose the project under **Add a project** in the menu, then click **Auto-clear**. Suggest starting with one session and a low number under "Check after", such as 3. Don't turn it on for them.
+
 ## The block to add
 
 ```markdown
@@ -160,4 +180,6 @@ If Claude knows the size of the conversation, it can add it to the end of a `ðŸ§
 ## To undo it
 
 - **The reply rules:** delete the block from your `CLAUDE.md`. The app keeps working without it.
-- **The app:** turn off **Open at Login** in its menu if you turned it on, quit it, then delete this folder.
+- **Auto-clear:** switch it off in its window, and delete `commands/loopcheck.md` from Claude Code's folder.
+- **The phone button:** turn Remote Login off, or delete Session Viewer's line from `~/.ssh/authorized_keys`.
+- **The app:** turn off **Open at Login** in its menu if you turned it on, quit it, then delete this folder. To remove its preferences too, run `defaults delete local.session-viewer`.
