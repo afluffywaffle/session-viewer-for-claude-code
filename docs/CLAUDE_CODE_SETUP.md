@@ -12,8 +12,8 @@ You're right to be careful about giving Claude instructions you downloaded. This
 
 | | During setup | The app, once it's running |
 |---|---|---|
-| **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, and your `CLAUDE.md` (only if you want the reply rules). The check in step 3 also reads what the app reads, but shows only counts and folder names | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), the list of running programs (to see which sessions are still open), and a project's own `open-sessions.sh`, if it has one (to find each session's resume command) |
-| **Changes** | Files in this folder. Your `CLAUDE.md`, and a command called `loopcheck` in Claude Code's folder, each only if you say yes | Its settings and small status files, in this folder. A log there too, only if you turn it on ([what it saves](../README.md#this-app-can-keep-a-log), never message text). How you sort the list and where the search window opens, in macOS's own preferences (`local.session-viewer`). Your login items, only if you choose Open at Login |
+| **Reads** | Your macOS version, whether Apple's tools are installed, any line in your shell startup files that mentions `CLAUDE_CONFIG_DIR`, your `CLAUDE.md` (only if you want the reply rules), and Claude Code's `settings.json` and your status line script (only if you want plan usage). The check in step 3 also reads what the app reads, but shows only counts and folder names | Claude Code's list of open sessions, the recent part of each open session's conversation (to find its last reply or question), the list of running programs (to see which sessions are still open), a project's own `open-sessions.sh`, if it has one (to find each session's resume command), and `usage-limits.json` in Claude Code's folder, if you set up plan usage |
+| **Changes** | Files in this folder. Your `CLAUDE.md`, a command called `loopcheck` in Claude Code's folder, and your status line in Claude Code's `settings.json` or your own status line script, each only if you say yes | Its settings and small status files, in this folder. A log there too, only if you turn it on ([what it saves](../README.md#this-app-can-keep-a-log), never message text). How you sort the list, where the search window opens and what plan usage shows, in macOS's own preferences (`local.session-viewer`). Your login items, only if you choose Open at Login. If you set up plan usage, Claude Code runs `plugin/save_usage.py`, which writes `usage-limits.json` in Claude Code's folder |
 | **Controls** | Nothing | Terminal, only if you allow it: to bring a window forward, **to type commands into a Claude Code session** when you clear it or have auto-clear on, and to run a project's own script when you reopen it |
 | **Sends** | Nothing beyond your normal Claude Code session, which sees what Claude reads during setup | Nothing. It has no network code. Only if you set up the iPhone button, your phone can sign in and get the names of the sessions ready to clear, and how clearing them went |
 
@@ -57,6 +57,7 @@ This only looks. Don't create or change any file, build, install or open anythin
 4. Run `/usr/bin/python3 -I plugin/sessions.10s.py --check`. It only reads, and shows whether the app would see the user's sessions. It checks `~/.claude` unless there's a `config.json`, so say so if theirs is somewhere else.
 5. Check whether a copy is already running, as in step 4.
 6. If the user is interested in the reply rules, read their `CLAUDE.md` and show the exact text you would add, and where.
+7. If they are interested in plan usage, read `settings.json` in Claude Code's folder, and their status line script if there is one. Show what you would add, and where (step 8).
 
 Then report what you found, list every file the real setup would create or change and every permission macOS would ask for, and ask whether to go ahead for real. Yes to the dry run is not yes to the setup.
 
@@ -105,7 +106,7 @@ Tell the user:
 
 These make questions clearer and turn on the **Ready to clear** group. They're optional.
 
-1. Ask whether they want the rules. If not, stop here. If so, read their `CLAUDE.md` in the folder from step 2, if there is one. Look for existing rules about how replies should end.
+1. Ask whether they want the rules. If not, go to step 6. If so, read their `CLAUDE.md` in the folder from step 2, if there is one. Look for existing rules about how replies should end.
 2. Show the user the block below and say where it will go. If it clashes with a rule they already have, ask which one they want.
 3. Once they agree, add the block to that `CLAUDE.md`, in each folder they use. Create the file if it's missing, and leave everything else in it unchanged.
 4. Tell them to start a new session to be sure the rules are loaded.
@@ -114,7 +115,7 @@ These make questions clearer and turn on the **Ready to clear** group. They're o
 
 The menu can sort by type, read from the end of each session's name: "Shop Design" is a Design session. This is optional.
 
-1. Ask whether they name sessions this way, and which types they use. The built-in ones are Gate, Implementer, Reviewer, Design, Research and Cosigner. If those suit them, or they don't want this, stop here.
+1. Ask whether they name sessions this way, and which types they use. The built-in ones are Gate, Implementer, Reviewer, Design, Research and Cosigner. If those suit them, or they don't want this, go to step 7.
 2. Otherwise, add their list to `config.json` in this folder, in the order they want the groups. Create the file if it's missing, and keep anything already in it:
 
 ```json
@@ -128,7 +129,7 @@ The menu can sort by type, read from the end of each session's name: "Shop Desig
 
 Auto-clear clears and resumes chosen sessions by itself. This is optional, and most people won't need it. Say plainly what it means: the app types into those sessions without being asked each time, and they go on working, and using the user's Claude plan, while nobody is watching.
 
-It only works for someone who has all of these. If anything is missing, say what, and stop here:
+It only works for someone who has all of these. If anything is missing, say what, and go to step 8:
 
 - the reply rules from step 5
 - sessions whose names end in Gate, Implementer or Cosigner, each with a command of its own that picks its work up again
@@ -136,9 +137,19 @@ It only works for someone who has all of these. If anything is missing, say what
 
 A session called "<Project> Reviewer" is needed too, for judging whether another session is going in circles. Without one, the check asks the user instead.
 
-1. Ask whether they want it.
+1. Ask whether they want it. If not, go to step 8.
 2. If so, show them `commands/loopcheck.md`, and say it will be copied to `commands/loopcheck.md` in each Claude Code folder from step 2. If there is already a command of that name, ask first. Copy it once they agree.
 3. Tell them how to turn it on themselves: open one of the project's sessions, choose the project under **Add a project** in the menu, then click **Auto-clear**. Suggest starting with one session and a low number under "Check after", such as 3. Don't turn it on for them.
+
+### 8. Offer plan usage
+
+The menu, and the menu bar if they like, can show how much of the user's Claude plan is used. This is optional, and only for Pro, Max and Ultra plans.
+
+1. Ask whether they want it. Tell them plainly that the number can be out of date or slightly off, and why: see [USAGE.md](USAGE.md#when-the-number-can-be-wrong).
+2. If so, read `settings.json` in the Claude Code folder from step 2, and look for `statusLine`. If there are several folders, use the first in `claude_folders`: the app shows the usage of that one only.
+3. If there is none, show them the `statusLine` setting from [USAGE.md](USAGE.md#setting-it-up) with the full path to this folder filled in, and add it once they agree. Leave everything else in the file unchanged.
+4. If there is one, read the command or script it runs. Work out the smallest change that also passes its input on to `plugin/save_usage.py --quiet`, whatever it is written in. Show them that change and where it goes, and make it once they agree. Don't replace their status line.
+5. After the next reply, check that `usage-limits.json` is in that folder, and ask them to compare the menu with `/usage`. To put it in the menu bar, they choose **Plan usage** in the menu.
 
 ## The block to add
 
@@ -181,5 +192,6 @@ If Claude knows the size of the conversation, it can add it to the end of a `ðŸ§
 
 - **The reply rules:** delete the block from your `CLAUDE.md`. The app keeps working without it.
 - **Auto-clear:** switch it off in its window, and delete `commands/loopcheck.md` from Claude Code's folder.
+- **Plan usage:** if setup added a `statusLine` to Claude Code's `settings.json`, remove that whole entry. If you had a status line already, remove only the line that mentions `save_usage.py`. Then delete `usage-limits.json` from Claude Code's folder, and any file whose name starts with that.
 - **The phone button:** turn Remote Login off, or delete Session Viewer's line from `~/.ssh/authorized_keys`.
 - **The app:** turn off **Open at Login** in its menu if you turned it on, quit it, then delete this folder. To remove its preferences too, run `defaults delete local.session-viewer`.

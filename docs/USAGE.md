@@ -16,6 +16,44 @@ Click it for the names:
 
 The time beside each name is how long it has been in that state. Click a name to bring its Terminal window to the front. macOS asks once to let Session Viewer control Terminal.
 
+## How much of your plan is used
+
+The first line of the menu, also shown under the search box, says how much of your Claude plan is used this week and in the current 5 hours, and when each starts afresh: "Week: 62% used, resets Sun 9:00 · 5 hours: 29% used, resets 14:20". These are the same limits `/usage` shows.
+
+Choose **Plan usage** near the bottom of the menu to change it:
+
+- **Show how much is:** Used or Left. It applies everywhere, the menu bar included.
+- **In the menu bar:** Nothing (as it starts), Week, 5 hours, or Both. A calendar marks the week and a clock the 5 hours, each with its percentage, after the session counts.
+
+The numbers are for your whole plan, not for one project. They are at best as fresh as the last Claude reply on this Mac; after 15 minutes without one, the line says how old they are ("as of 2h ago"). A limit that has started afresh since then is left out until the next reply.
+
+### Setting it up
+
+Claude Code gives these numbers only to its status line (the line at the bottom of each session), and only on Pro, Max and Ultra plans. So nothing is shown until a status line script saves them. `plugin/save_usage.py` does that: it writes one small file, `usage-limits.json`, in Claude Code's folder, and sends nothing. It uses none of your plan.
+
+- **If you have no status line,** add this to `settings.json` in Claude Code's folder (normally `~/.claude`), with the full path to your copy. It also shows the percentages at the bottom of each session:
+
+      "statusLine": { "type": "command", "command": "/usr/bin/python3 -I '/full/path/to/plugin/save_usage.py'" }
+
+- **If you already have a status line script,** keep it, and have it pass on what it is given. In a shell script that has read its input into `input`:
+
+      printf '%s' "$input" | /usr/bin/python3 -I "/full/path/to/plugin/save_usage.py" --quiet
+
+If yours isn't a shell script, have it run that script with the same input it was given, or ask Claude to add it.
+
+The numbers appear after Claude's next reply. To take it out again, see [To undo it](CLAUDE_CODE_SETUP.md#to-undo-it). With several Claude Code folders in `config.json`, the app shows the usage of the first one.
+
+### When the number can be wrong
+
+The percentages are Claude Code's own; the app only rounds and shows them. `/usage` is the one to trust if they disagree. They can differ because:
+
+- **It's out of date.** It only updates when Claude replies on this Mac. What you use on the web, your phone or another computer is missing until then. The line in the menu gives its age after 15 minutes, but **the percentage in the menu bar doesn't**.
+- **You came back to an idle session.** Its older number can show, as if it were new, until the next reply.
+- **Rounding.** It's a whole percent, so it can be about a point off.
+- **You use two Claude accounts** in the same Claude Code folder. It shows whichever replied last.
+- **Not every limit is included.** `/usage` may list others, such as a separate week for one model.
+- **Claude Code changed.** If an update stops giving the numbers, the line shows its age, then goes away as each limit resets.
+
 ## Sorting
 
 Choose **Sort by** near the bottom of the menu. The menu closes, and the new order is there the next time you open it. Your choice is remembered.
@@ -52,7 +90,7 @@ Numbers always jump, so you can't search for a digit. The window uses the order 
 
 To choose where the window appears, click the menu bar icon and choose **Search opens**: in the middle of the screen, or under the menu bar icon. If a full menu bar hides the icon, it opens at the top centre instead. Your choice is remembered.
 
-Clicking the menu bar icon opens the menu, where 1 to 9 work as well. Auto-clear, Sort by, Search opens, Open at Login, Restart and Quit are only there.
+Clicking the menu bar icon opens the menu, where 1 to 9 work as well. Auto-clear, Sort by, Search opens, Plan usage, Open at Login, Restart and Quit are only there.
 
 ## Clearing a session
 

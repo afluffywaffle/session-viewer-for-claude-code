@@ -192,13 +192,14 @@ func ago(_ seconds: Double) -> String {
 }
 
 /// Symbols and counts drawn as one template image, so macOS colours it like the other menu bar icons.
-func barImage(_ parts: [(symbol: String, count: Int?)]) -> NSImage {
+typealias BarPart = (symbol: String, text: String?, label: String)
+func barImage(_ parts: [BarPart]) -> NSImage {
     let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
     let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
     let height = 18.0, gap = 3.0, between = 8.0
     let drawn = parts.map { p in
         (icon: NSImage(systemSymbolName: p.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) ?? NSImage(),
-         text: NSAttributedString(string: p.count.map(String.init) ?? "", attributes: [.font: font]))
+         text: NSAttributedString(string: p.text ?? "", attributes: [.font: font]))
     }
     let widths = drawn.map { $0.icon.size.width + ($0.text.length > 0 ? gap + ceil($0.text.size().width) : 0) }
     let total = widths.reduce(0, +) + between * Double(max(0, parts.count - 1))
@@ -288,8 +289,9 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     private(set) var lines: [Line] = []
     private var sections: [(title: String, rows: [Row])] = [], idle: [Row] = [], projects: [Project] = []
     private var scannedAt = Date(), symbols = false, top = 0.0, maxHeight = 0.0
-    let field = NSTextField(), table = NSTableView()
+    let field = NSTextField(), table = NSTableView(), usage = UsageLabel()
     private let scroll = NSScrollView()
+    private lazy var scrollTop = scroll.topAnchor.constraint(equalTo: contentView!.topAnchor, constant: fieldHeight + 1)
     private let fieldHeight = 52.0, width = 600.0
 
     init() {
@@ -336,7 +338,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
 
         let line = NSBox()
         line.boxType = .separator
-        for v in [field, line, scroll] as [NSView] {
+        for v in [field, line, usage, scroll] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             back.addSubview(v)
         }
@@ -349,7 +351,10 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
             line.topAnchor.constraint(equalTo: back.topAnchor, constant: fieldHeight),
             scroll.leadingAnchor.constraint(equalTo: back.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: back.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: line.bottomAnchor),
+            usage.leadingAnchor.constraint(equalTo: field.leadingAnchor),
+            usage.trailingAnchor.constraint(equalTo: field.trailingAnchor),
+            usage.bottomAnchor.constraint(equalTo: scroll.topAnchor),
+            scrollTop,
             scroll.bottomAnchor.constraint(equalTo: back.bottomAnchor),
         ])
     }
@@ -363,6 +368,8 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         (self.sections, self.idle, self.projects) = (sections, idle, projects)
         (self.scannedAt, self.symbols) = (scannedAt, symbols)
         optionHeld = false
+        usage.show(usageLine())
+        scrollTop.constant = fieldHeight + 1 + usage.room
         top = screen.maxY - drop
         maxHeight = screen.height - 2 * drop
         let x = min(max(left ?? screen.midX - width / 2, screen.minX + 6), screen.maxX - width - 6)
@@ -390,7 +397,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         lines = searchLines(sections, idle: idle, reopen: projects, query: field.stringValue)
         table.reloadData()
         let content = lines.indices.last.map { table.rect(ofRow: $0).maxY } ?? 0
-        let height = min(maxHeight, fieldHeight + content + 12)
+        let height = min(maxHeight, fieldHeight + usage.room + content + 12)
         setFrame(NSRect(x: frame.minX, y: top - height, width: width, height: height), display: true)
         contentView?.layoutSubtreeIfNeeded()
         select(lines.firstIndex(where: canPick))
@@ -603,7 +610,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.autosaveName = "session-viewer"
         item.button?.imagePosition = .imageOnly
-        showBar([("ellipsis", nil)], label: "Loading sessions")
+        showBar([("ellipsis", nil, "Loading sessions")])
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
@@ -657,17 +664,16 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func group(_ g: String) -> [Row] { rows.filter { $0.group == g } }
 
     func showCounts() {
-        if failed { return showBar([("exclamationmark.triangle", nil)], label: "Couldn't read the sessions") }
-        let shown = [("needs", "questionmark.circle", "need you"), ("working", "hourglass", "working"),
-                     ("finished", "checkmark.circle", "just finished"),
-                     ("clear", "archivebox", "ready to clear")].filter { !group($0.0).isEmpty }
-        if shown.isEmpty { return showBar([("moon.zzz", nil)], label: "Nothing going on") }
-        showBar(shown.map { ($0.1, group($0.0).count) },
-                label: shown.map { "\(group($0.0).count) \($0.2)" }.joined(separator: ", "))
+        if failed { return showBar([("exclamationmark.triangle", nil, "Couldn't read the sessions")]) }
+        let shown: [BarPart] = [("needs", "questionmark.circle", "need you"), ("working", "hourglass", "working"),
+                                ("finished", "checkmark.circle", "just finished"), ("clear", "archivebox", "ready to clear")]
+            .map { ($0.1, "\(group($0.0).count)", "\(group($0.0).count) \($0.2)") }.filter { $0.text != "0" }
+        showBar((shown.isEmpty ? [("moon.zzz", nil, "Nothing going on")] : shown) + usageParts())
     }
 
-    /// `label` is the tooltip and what VoiceOver reads; it also says whether anything changed.
-    func showBar(_ parts: [(symbol: String, count: Int?)], label: String) {
+    /// The labels are the tooltip and what VoiceOver reads; they also say whether anything changed.
+    func showBar(_ parts: [BarPart]) {
+        let label = parts.map(\.label).joined(separator: ", ")
         if label == barLabel { return }
         barLabel = label
         item.button?.image = barImage(parts)
@@ -810,10 +816,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Sort by: \(title)", action: nil, keyEquivalent: "").submenu = sort
         addChoices("searchPlace", placeChoices, to: place)
         menu.addItem(withTitle: "Search opens", action: nil, keyEquivalent: "").submenu = place
+        addUsageMenu()
     }
 
     func fill() {
         menu.removeAllItems()
+        if let i = usageItem() { menu.addItem(i) }
         if failed {
             menu.addItem(withTitle: "Couldn't read the sessions", action: nil, keyEquivalent: "").isEnabled = false
         }
@@ -1399,6 +1407,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let choice = sender.representedObject as? [String], choice.count == 2 else { return }
         UserDefaults.standard.set(choice[1], forKey: choice[0])
         log("[APP] setting \(choice[0])=\(choice[1])")
+        showCounts()
     }
 
     /// Quits and opens again, to run a new build. A second copy quits itself at launch, so a small shell

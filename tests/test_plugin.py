@@ -1,5 +1,5 @@
 """Run: /usr/bin/python3 tests/test_plugin.py  (never opens or focuses a window)"""
-import importlib.util, json, os, tempfile, threading, time, unittest
+import importlib.util, json, os, subprocess, sys, tempfile, threading, time, unittest
 
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin", "sessions.10s.py")
 spec = importlib.util.spec_from_file_location("sessions", PATH)
@@ -317,6 +317,40 @@ class Tests(unittest.TestCase):
             self.assertEqual(phone.ask("all", d, 0.1, 0.1),
                              "Session Viewer isn't running on the Mac. Nothing was cleared.")
             self.assertEqual(os.listdir(d), [])
+
+    def save_usage(self, folder, rate_limits, active=1000, args=()):
+        """Runs plugin/save_usage.py as a status line would. Returns what it printed and what is saved."""
+        session = os.path.join(folder, "projects", "shop", "a.jsonl")
+        os.makedirs(os.path.dirname(session), exist_ok=True)
+        open(session, "a").close()
+        os.utime(session, (active, active))
+        out = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(PATH), "save_usage.py"), *args], text=True,
+                             input=json.dumps({"transcript_path": session, "rate_limits": rate_limits}), capture_output=True)
+        self.assertEqual(out.stderr, "")
+        try:
+            with open(os.path.join(folder, "usage-limits.json")) as f:
+                return out.stdout.strip(), json.load(f)
+        except FileNotFoundError:
+            return out.stdout.strip(), None
+
+    def test_usage_is_saved_beside_the_sessions(self):
+        week, five = {"used_percentage": 61.6, "resets_at": 5000}, {"used_percentage": 29, "resets_at": 4000}
+        with tempfile.TemporaryDirectory() as d:
+            said, saved = self.save_usage(d, {"seven_day": dict(week, extra="x"), "five_hour": five, "other": 1})
+            self.assertEqual(said, "Week 62% used · 5 hours 29% used")
+            self.assertEqual(saved, {"five_hour": five, "seven_day": week, "at": 1000})
+            self.assertEqual(sorted(os.listdir(d)), ["projects", "usage-limits.json"])
+            self.assertEqual(self.save_usage(d, {"seven_day": week}, args=["--quiet"])[0], "")
+
+    def test_an_idle_session_does_not_replace_newer_usage(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.save_usage(d, {"seven_day": {"used_percentage": 80}}, active=2000)
+            _, saved = self.save_usage(d, {"seven_day": {"used_percentage": 5}}, active=1000)
+            self.assertEqual(saved["seven_day"]["used_percentage"], 80)
+
+    def test_no_usage_given_saves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.save_usage(d, None), ("", None))
 
 
 if __name__ == "__main__":

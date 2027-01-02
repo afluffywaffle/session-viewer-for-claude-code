@@ -27,6 +27,12 @@ Nothing here happens until you press the keys for it or set it up. Clearing type
 
 Auto-clear and reopening need a script you write for each project: [what it has to do](docs/USAGE.md#reopening-a-project), and [how it lists its sessions](docs/USAGE.md#clearing-a-session), under "Which resume command".
 
+## It can show how much of your plan is used
+
+On a Claude Pro, Max or Ultra plan, the menu can say how much of your week and your current 5 hours is used, and when each resets. You can switch it to show what's left, and put the percentage in the menu bar. It needs a small script added to Claude Code's status line (the line at the bottom of each session): [how to set it up](docs/USAGE.md#setting-it-up).
+
+**The percentages come from Claude Code itself, but they can be out of date or slightly off.** They only update when Claude replies on this Mac, so what you use on the web, your phone or another computer is missing until then. If they disagree with `/usage`, trust `/usage`. [Where it can be wrong](docs/USAGE.md#when-the-number-can-be-wrong).
+
 ## This app can keep a log
 
 The code includes logging. **It's off unless you turn it on.** It's there to find out what went wrong when something doesn't work. **It is not a key logger**: even when it's on, it never records which letters you type, or any key you press in another app, apart from its own shortcut. The logs are plain text files in the app's `logs` folder on your Mac, and nothing is sent anywhere.
@@ -51,8 +57,9 @@ It counts straight away, with no need to restart. **To turn it off again,** take
   - which Terminal window you went to (its number, such as `ttys003`), and whether that worked
   - each session it cleared: its Terminal number, the commands the app typed into it (such as `/clear`), and how it went
   - each project you reopened, added to the list or took off it: its name and how it went. After reopening, also **which app** you came from, as it takes you back there, and which one was in front by then
-  - changes to its settings: sorting, where the search window opens, and Open at Login
+  - changes to its settings: sorting, where the search window opens, what plan usage shows, and Open at Login
   - how many sessions it found, how long that took, and errors
+  - how much of your Claude plan is used, as percentages, and how old that reading was (lines marked `[USAGE]`)
   - requests to clear that came from a phone (lines marked `[PHONE]`): whether it was for one session or all, how it went, and how long it took
   - auto-clear (lines marked `[AUTO]`): changes to its settings with the path of the project's script, each session it cleared or had check with its Reviewer, its project and type, why, and how it went
 - `logs/reopen.log`
@@ -121,7 +128,7 @@ The first time you jump to a window, macOS asks whether Session Viewer may contr
 
 ## Privacy
 
-The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. That includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so it sends nothing anywhere. If you set up the iPhone button, your phone signs in to your Mac and gets the names of the sessions ready to clear, and how clearing them went. It can keep a log on your Mac, but only if you turn that on: [what it would save](#this-app-can-keep-a-log).
+The app reads Claude Code's own files on your Mac (normally in `~/.claude`), and never changes them. If you set up plan usage, a script adds one small file there, `usage-limits.json`, holding two percentages and some times. What the app reads includes the recent part of each open session's conversation, which is how it finds the question to show you. It has no network code, so it sends nothing anywhere. If you set up the iPhone button, your phone signs in to your Mac and gets the names of the sessions ready to clear, and how clearing them went. It can keep a log on your Mac, but only if you turn that on: [what it would save](#this-app-can-keep-a-log).
 
 ## Good to know
 
